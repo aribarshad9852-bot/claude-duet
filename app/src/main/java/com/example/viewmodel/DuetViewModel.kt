@@ -9,7 +9,8 @@ import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.agent.GeminiAgentEngine
+import com.example.agent.GroqAgentEngine
+import com.example.agent.GroqConfig
 import com.example.agent.PolicyDecision
 import com.example.agent.RiskPolicyEngine
 import com.example.agent.connectors.ConnectorExecutor
@@ -94,12 +95,13 @@ import java.util.Locale
 
 private const val TAG = "DuetViewModel"
 
-class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewModel() {
+class DuetViewModel(context: Context) : ViewModel() {
 
     private val appContext = context.applicationContext
     private val localPrefs = DuetRepository(appContext)
     private val cloudRepo = CloudDuetRepository(appContext)
-    private val geminiEngine = GeminiAgentEngine()
+    private val inferenceConfig = GroqConfig(appContext)
+    private val agentEngine = GroqAgentEngine(inferenceConfig)
     val phoneExecutor = PhoneToolExecutor(appContext)
     val secretStore = ConnectorSecretStore(appContext)
     private val connectorExecutor = ConnectorExecutor(secretStore, phoneExecutor)
@@ -125,18 +127,10 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
             routines = DuetSampleData.initialRoutines,
             proposalRows = DuetSampleData.initialProposalTimeline,
             voiceTranscript = listOf(
-                VoiceTurn("vt_intro", isUser = false, text = "Hey — I’m live and connected to Gemini. Tap the mic or a quick prompt."),
+                VoiceTurn("vt_intro", isUser = false, text = "Hey — I’m live on your own Groq inference. Tap the mic or a quick prompt."),
             ),
-            userDisplayName = if (isLocalSession) {
-                "Local mode"
-            } else {
-                Firebase.auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "You"
-            },
-            userEmail = if (isLocalSession) {
-                "On-device session · cloud sync off"
-            } else {
-                Firebase.auth.currentUser?.email.orEmpty()
-            },
+            userDisplayName = inferenceConfig.ownerName(),
+            userEmail = "Owner profile · ${inferenceConfig.modelId()}",
             deviceStatusSummary = phoneExecutor.getDeviceStatusSummary(),
         ),
     )
@@ -572,7 +566,7 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
                         ChatItem.Timestamp("ts_${channelId}", "Today"),
                         ChatItem.AssistantMessage(
                             id = "welcome_$channelId",
-                            text = "Connected Gemini agent in #$chName. Ask me to plan workflows, control your phone, or draft replies.",
+                            text = "Connected to Groq inference in #$chName. Ask me to plan workflows, control your phone, or draft replies.",
                             quickReplies = listOf("Check device status", "Digest notifications", "Set a 5 min timer"),
                         ),
                     )
@@ -610,7 +604,7 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
         }
     }
 
-    // --- Real Gemini Agent Chat & Multimodal ---
+    // --- Real Groq Agent Chat & Multimodal ---
     fun attachImageUri(uri: String?) {
         _uiState.update {
             it.copy(
@@ -669,7 +663,7 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
                 activeSheet = null,
             )
         }
-        updateActiveChat { it + userItem + ChatItem.TypingIndicator(typingId, "Planning with Gemini…") }
+        updateActiveChat { it + userItem + ChatItem.TypingIndicator(typingId, "Planning with Groq…") }
 
         viewModelScope.launch {
             cloudRepo.saveMessage(userMsgId, FsMessage(id = userMsgId, channelId = channelId, role = "USER", text = cleanText, attachmentLabel = attachmentLabel))
@@ -692,7 +686,7 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
                     stateSnapshot.capturedNotifications.take(5).joinToString("\n") { "${it.appName} - ${it.title}: ${it.body}" }
                 } else null
 
-                val decision = geminiEngine.planUserRequest(
+                val decision = agentEngine.planUserRequest(
                     userPrompt = cleanText,
                     channelContext = channelName,
                     memories = stateSnapshot.memories,
@@ -726,7 +720,7 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
                     ToolTraceItem(
                         id = "tr_plan_$nowId",
                         toolName = "gemini_planner",
-                        connector = "Gemini",
+                        connector = "Groq",
                         summary = "Planned response (${if (decision.plan != null) "${decision.plan.steps.size} steps" else "direct"})",
                         status = ToolTraceStatus.DONE,
                         latencyMs = latency,
@@ -816,7 +810,7 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
                 if (!decision.createTaskTitle.isNullOrBlank()) {
                     createTaskInternal(
                         title = decision.createTaskTitle,
-                        detail = decision.createTaskDetail ?: "Created by Gemini agent",
+                        detail = decision.createTaskDetail ?: "Created by Groq agent",
                         status = TaskStatus.WORKING,
                         channelId = channelId,
                         upNext = false,
@@ -846,8 +840,8 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
                 _uiState.update { it.copy(isAgentRunning = false, mascotMood = MascotMood.IDLE) }
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Gemini agent error", e)
-                val friendly = e.localizedMessage?.take(220) ?: "Unable to reach Gemini right now. Check connection and try again."
+                Log.e(TAG, "Groq agent error", e)
+                val friendly = e.localizedMessage?.take(220) ?: "Unable to reach Groq right now. Check your connection and API key."
                 updateActiveChat { list ->
                     list.filterNot { it.id == typingId } + ChatItem.ErrorCard(
                         id = "err_$nowId",
@@ -1126,7 +1120,7 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
         showToast("Routine deleted")
     }
 
-    // --- Voice / Talk Mode (Real SpeechRecognizer + Gemini + TTS) ---
+    // --- Voice / Talk Mode (Real SpeechRecognizer + Groq + TTS) ---
     fun setVoiceOverlay(open: Boolean) {
         if (!open) {
             voiceController.stopListening()
@@ -1174,12 +1168,12 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
         _uiState.update { state ->
             state.copy(
                 voiceTranscript = state.voiceTranscript + VoiceTurn("vu_$id", true, text),
-                voiceStatusText = "Thinking with Gemini…",
+                voiceStatusText = "Thinking with Groq…",
             )
         }
         viewModelScope.launch {
             try {
-                val reply = geminiEngine.generateVoiceReply(text, _uiState.value.memories)
+                val reply = agentEngine.generateVoiceReply(text, _uiState.value.memories)
                 _uiState.update { state ->
                     state.copy(
                         voiceTranscript = state.voiceTranscript + VoiceTurn("va_$id", false, reply),
@@ -1631,7 +1625,7 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
         }
         viewModelScope.launch {
             val reply = runCatching {
-                geminiEngine.generateVoiceReply("Update email draft with: $text", _uiState.value.memories)
+                agentEngine.generateVoiceReply("Update email draft with: $text", _uiState.value.memories)
             }.getOrDefault("Noted — tap Edit on the card to refine the wording before sending.")
             _uiState.update { state ->
                 val current = state.activeTaskDetail ?: return@update state
@@ -1911,13 +1905,10 @@ class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewMod
     private fun recalculateBadge(tasks: List<TaskItem>): Int =
         tasks.count { !it.isResolved && !it.isSuggested && it.status == TaskStatus.NEEDS_INPUT }
 
-    class Factory(
-        private val context: Context,
-        private val isLocalSession: Boolean = false,
-    ) : ViewModelProvider.Factory {
+    class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return DuetViewModel(context.applicationContext, isLocalSession) as T
+            return DuetViewModel(context.applicationContext) as T
         }
     }
 }

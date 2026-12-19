@@ -1,7 +1,6 @@
 package com.example
 
 import android.Manifest
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -66,6 +65,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.agent.GroqConfig
 import com.example.agent.os.RoutineAlarmReceiver
 import com.example.firebase.configureAppCheck
 import com.example.model.MainTab
@@ -77,29 +77,22 @@ import com.example.ui.components.DuetSheetOverlayHost
 import com.example.ui.components.NewChannelDialog
 import com.example.ui.components.PushNotificationOverlay
 import com.example.ui.components.VoiceTalkOverlay
-import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ChatScreen
+import com.example.ui.screens.GroqSetupScreen
 import com.example.ui.screens.MakeScreen
 import com.example.ui.screens.TaskDetailScreen
 import com.example.ui.screens.TasksScreen
 import com.example.ui.theme.ClaudeDuetTheme
 import com.example.ui.theme.DuetTheme
 import com.example.viewmodel.DuetViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
     private var pendingSharedText by mutableStateOf<String?>(null)
     private var pendingRoutinePrompt by mutableStateOf<String?>(null)
 
     companion object {
-        private const val AUTH_PREFS = "duet_auth_state"
-        private const val KEY_LOCAL_SESSION = "local_session"
-        private const val LOCAL_SESSION_KEY = "local-session"
+        private const val OWNER_SESSION_KEY = "arib-owner"
     }
-
-    private val authPrefs by lazy { getSharedPreferences(AUTH_PREFS, Context.MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -109,40 +102,26 @@ class MainActivity : ComponentActivity() {
         captureIncomingIntent(intent)
 
         setContent {
-            val auth = remember { Firebase.auth }
-            val prefs = remember { authPrefs }
-            var currentUser by remember { mutableStateOf(auth.currentUser) }
-            var localSession by remember { mutableStateOf(prefs.getBoolean(KEY_LOCAL_SESSION, false)) }
+            val inferenceConfig = remember { GroqConfig(applicationContext) }
+            var inferenceReady by remember { mutableStateOf(inferenceConfig.hasApiKey()) }
 
-            DisposableEffect(auth) {
-                val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-                    currentUser = firebaseAuth.currentUser
-                }
-                auth.addAuthStateListener(listener)
-                onDispose { auth.removeAuthStateListener(listener) }
-            }
-
-            val user = currentUser
-            if (user == null && !localSession) {
+            if (!inferenceReady) {
                 ClaudeDuetTheme(darkTheme = true) {
-                    AuthScreen(
-                        onAuthSuccess = { currentUser = auth.currentUser },
-                        onContinueWithoutAccount = {
-                            prefs.edit().putBoolean(KEY_LOCAL_SESSION, true).apply()
-                            localSession = true
+                    GroqSetupScreen(
+                        initialModel = inferenceConfig.modelId(),
+                        ownerName = inferenceConfig.ownerName(),
+                        onContinue = { apiKey, model ->
+                            inferenceConfig.save(apiKey, model)
+                            inferenceReady = true
                         },
                     )
                 }
             } else {
-                val sessionKey = user?.uid ?: LOCAL_SESSION_KEY
-                key(sessionKey) {
+                key(OWNER_SESSION_KEY) {
                     val context = LocalContext.current
                     val vm: DuetViewModel = viewModel(
-                        key = sessionKey,
-                        factory = DuetViewModel.Factory(
-                            context.applicationContext,
-                            isLocalSession = user == null,
-                        ),
+                        key = OWNER_SESSION_KEY,
+                        factory = DuetViewModel.Factory(context.applicationContext),
                     )
                     val uiState by vm.uiState.collectAsStateWithLifecycle()
 
@@ -165,9 +144,9 @@ class MainActivity : ComponentActivity() {
                     ClaudeDuetTheme(darkTheme = uiState.isDarkTheme) {
                         ClaudeDuetApp(
                             viewModel = vm,
-                            onExitLocalSession = {
-                                prefs.edit().putBoolean(KEY_LOCAL_SESSION, false).apply()
-                                localSession = false
+                            onChangeInferenceKey = {
+                                inferenceConfig.clear()
+                                inferenceReady = false
                             },
                         )
                     }
@@ -199,7 +178,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ClaudeDuetApp(viewModel: DuetViewModel, onExitLocalSession: () -> Unit = {}) {
+private fun ClaudeDuetApp(viewModel: DuetViewModel, onChangeInferenceKey: () -> Unit = {}) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = DuetTheme.colors
     val context = LocalContext.current
@@ -459,12 +438,10 @@ private fun ClaudeDuetApp(viewModel: DuetViewModel, onExitLocalSession: () -> Un
                 onOpenRoutines = { viewModel.openSheet(SheetType.RoutinesStudio) },
                 onOpenActionHistory = { viewModel.openSheet(SheetType.ActionHistory) },
                 onSignOut = {
-                    viewModel.signOut(credentialManager, scope) {
-                        viewModel.toggleAccountMenu(false)
-                        // Ends a no-account (local) session and returns to the sign-in screen.
-                        onExitLocalSession()
-                    }
+                    viewModel.toggleAccountMenu(false)
+                    onChangeInferenceKey()
                 },
+                signOutLabel = "Change inference key",
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()

@@ -245,6 +245,7 @@ fun AccountPopoverMenu(
     onOpenRoutines: () -> Unit = {},
     onOpenActionHistory: () -> Unit = {},
     onSignOut: () -> Unit = {},
+    signOutLabel: String = "Sign out",
     modifier: Modifier = Modifier,
 ) {
     val colors = DuetTheme.colors
@@ -293,7 +294,7 @@ fun AccountPopoverMenu(
                 )
                 HorizontalDivider(color = colors.divider, modifier = Modifier.padding(horizontal = 14.dp))
                 PopoverNavRow(
-                    label = "Sign out",
+                    label = signOutLabel,
                     status = "",
                     accentText = colors.accent,
                     onClick = {

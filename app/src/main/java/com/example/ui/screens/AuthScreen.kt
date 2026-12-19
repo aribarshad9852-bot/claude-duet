@@ -25,6 +25,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +58,7 @@ import com.example.ui.theme.DuetTheme
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
     modifier: Modifier = Modifier,
+    onContinueWithoutAccount: (() -> Unit)? = null,
 ) {
     val colors = DuetTheme.colors
     val context = LocalContext.current
@@ -216,6 +218,40 @@ fun AuthScreen(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            if (onContinueWithoutAccount != null) {
+                TextButton(
+                    onClick = {
+                        errorMessage = null
+                        onContinueWithoutAccount()
+                    },
+                    enabled = !isLoading && !isCheckingSession,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .testTag("continue_without_account_button"),
+                ) {
+                    Text(
+                        text = "Continue without an account",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = colors.textPrimary,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Local mode · your data stays on this device, cloud sync and Gemini stay off",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textTertiary,
+                    textAlign = TextAlign.Center,
+                )
+
+                Spacer(modifier = Modifier.height(18.dp))
+            }
 
             Text(
                 text = "Auto-read & draft by default · You confirm sends & deletes",

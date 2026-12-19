@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -92,6 +93,14 @@ class MainActivity : ComponentActivity() {
     private var pendingSharedText by mutableStateOf<String?>(null)
     private var pendingRoutinePrompt by mutableStateOf<String?>(null)
 
+    companion object {
+        private const val AUTH_PREFS = "duet_auth_state"
+        private const val KEY_LOCAL_SESSION = "local_session"
+        private const val LOCAL_SESSION_KEY = "local-session"
+    }
+
+    private val authPrefs by lazy { getSharedPreferences(AUTH_PREFS, Context.MODE_PRIVATE) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Must execute BEFORE setContent, ViewModel instantiation, or any Firebase call.
@@ -101,7 +110,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val auth = remember { Firebase.auth }
+            val prefs = remember { authPrefs }
             var currentUser by remember { mutableStateOf(auth.currentUser) }
+            var localSession by remember { mutableStateOf(prefs.getBoolean(KEY_LOCAL_SESSION, false)) }
 
             DisposableEffect(auth) {
                 val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
@@ -112,18 +123,26 @@ class MainActivity : ComponentActivity() {
             }
 
             val user = currentUser
-            if (user == null) {
+            if (user == null && !localSession) {
                 ClaudeDuetTheme(darkTheme = true) {
                     AuthScreen(
                         onAuthSuccess = { currentUser = auth.currentUser },
+                        onContinueWithoutAccount = {
+                            prefs.edit().putBoolean(KEY_LOCAL_SESSION, true).apply()
+                            localSession = true
+                        },
                     )
                 }
             } else {
-                key(user.uid) {
+                val sessionKey = user?.uid ?: LOCAL_SESSION_KEY
+                key(sessionKey) {
                     val context = LocalContext.current
                     val vm: DuetViewModel = viewModel(
-                        key = user.uid,
-                        factory = DuetViewModel.Factory(context.applicationContext),
+                        key = sessionKey,
+                        factory = DuetViewModel.Factory(
+                            context.applicationContext,
+                            isLocalSession = user == null,
+                        ),
                     )
                     val uiState by vm.uiState.collectAsStateWithLifecycle()
 
@@ -144,7 +163,13 @@ class MainActivity : ComponentActivity() {
                     }
 
                     ClaudeDuetTheme(darkTheme = uiState.isDarkTheme) {
-                        ClaudeDuetApp(viewModel = vm)
+                        ClaudeDuetApp(
+                            viewModel = vm,
+                            onExitLocalSession = {
+                                prefs.edit().putBoolean(KEY_LOCAL_SESSION, false).apply()
+                                localSession = false
+                            },
+                        )
                     }
                 }
             }
@@ -174,7 +199,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ClaudeDuetApp(viewModel: DuetViewModel) {
+private fun ClaudeDuetApp(viewModel: DuetViewModel, onExitLocalSession: () -> Unit = {}) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = DuetTheme.colors
     val context = LocalContext.current
@@ -436,6 +461,8 @@ private fun ClaudeDuetApp(viewModel: DuetViewModel) {
                 onSignOut = {
                     viewModel.signOut(credentialManager, scope) {
                         viewModel.toggleAccountMenu(false)
+                        // Ends a no-account (local) session and returns to the sign-in screen.
+                        onExitLocalSession()
                     }
                 },
                 modifier = Modifier

@@ -94,7 +94,7 @@ import java.util.Locale
 
 private const val TAG = "DuetViewModel"
 
-class DuetViewModel(context: Context) : ViewModel() {
+class DuetViewModel(context: Context, isLocalSession: Boolean = false) : ViewModel() {
 
     private val appContext = context.applicationContext
     private val localPrefs = DuetRepository(appContext)
@@ -127,8 +127,16 @@ class DuetViewModel(context: Context) : ViewModel() {
             voiceTranscript = listOf(
                 VoiceTurn("vt_intro", isUser = false, text = "Hey — I’m live and connected to Gemini. Tap the mic or a quick prompt."),
             ),
-            userDisplayName = Firebase.auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "You",
-            userEmail = Firebase.auth.currentUser?.email.orEmpty(),
+            userDisplayName = if (isLocalSession) {
+                "Local mode"
+            } else {
+                Firebase.auth.currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "You"
+            },
+            userEmail = if (isLocalSession) {
+                "On-device session · cloud sync off"
+            } else {
+                Firebase.auth.currentUser?.email.orEmpty()
+            },
             deviceStatusSummary = phoneExecutor.getDeviceStatusSummary(),
         ),
     )
@@ -1903,10 +1911,13 @@ class DuetViewModel(context: Context) : ViewModel() {
     private fun recalculateBadge(tasks: List<TaskItem>): Int =
         tasks.count { !it.isResolved && !it.isSuggested && it.status == TaskStatus.NEEDS_INPUT }
 
-    class Factory(private val context: Context) : ViewModelProvider.Factory {
+    class Factory(
+        private val context: Context,
+        private val isLocalSession: Boolean = false,
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return DuetViewModel(context.applicationContext) as T
+            return DuetViewModel(context.applicationContext, isLocalSession) as T
         }
     }
 }

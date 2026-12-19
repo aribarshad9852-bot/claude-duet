@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Claude Duet</string>
+    <string name="notification_service_label">Claude Duet Notification Assistant</string>
+    <string name="accessibility_service_label">Claude Duet Screen Pilot (Optional)</string>
+    <string name="accessibility_service_description">Optional power-user control that lets Claude Duet read the active screen and perform taps or text entry only when you explicitly approve a step. Always shows a stop control and never runs silently.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="kill_switch_stop">Stop all</string>
+</resources>

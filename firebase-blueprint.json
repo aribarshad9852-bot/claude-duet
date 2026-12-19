@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user workspace profile and global agent preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "darkTheme": { "type": "boolean", "description": "Preferred dark/light theme." },
+        "autonomyDefault": { "type": "string", "enum": ["READ_ONLY", "SUGGEST", "DRAFT_STAGE", "CONFIRM_ALL", "AUTO_LOW_RISK"] },
+        "onboardingDone": { "type": "boolean", "description": "Whether initial setup completed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "darkTheme", "autonomyDefault", "onboardingDone", "createdAt", "updatedAt"]
+    },
+    "ChannelDoc": {
+      "title": "ChannelDoc",
+      "description": "Workspace channel grouping agent threads and tasks.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "iconType": { "type": "string", "enum": ["STACK", "CALENDAR", "SPARK", "BRIEFCASE"] },
+        "custom": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "subtitle", "iconType", "custom", "createdAt"]
+    },
+    "AgentTask": {
+      "title": "AgentTask",
+      "description": "Real-world agent job tracked on the Tasks board.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "detail": { "type": "string" },
+        "status": { "type": "string", "enum": ["READY_FOR_REVIEW", "NEEDS_INPUT", "WORKING", "SUGGESTED", "RESOLVED"] },
+        "channelId": { "type": "string" },
+        "timestampLabel": { "type": "string" },
+        "suggested": { "type": "boolean" },
+        "upNext": { "type": "boolean" },
+        "resolved": { "type": "boolean" },
+        "priorityScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "detail", "status", "channelId", "suggested", "upNext", "resolved", "priorityScore", "createdAt", "updatedAt"]
+    },
+    "AgentMessage": {
+      "title": "AgentMessage",
+      "description": "Persisted chat turn or interactive agent card inside a channel.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "channelId": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ASSISTANT", "SYSTEM"] },
+        "text": { "type": "string" },
+        "attachmentLabel": { "type": "string" },
+        "cardType": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "channelId", "role", "text", "createdAt"]
+    },
+    "ArtifactDoc": {
+      "title": "ArtifactDoc",
+      "description": "Workspace document, brief, proposal, forecast, or agent draft.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitleTime": { "type": "string" },
+        "section": { "type": "string", "enum": ["CHANGED_TODAY", "PINNED"] },
+        "category": { "type": "string", "enum": ["BRIEF", "PROPOSAL", "FORECAST", "DRAFT"] },
+        "previewBody": { "type": "string" },
+        "body": { "type": "string" },
+        "badgeText": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "section", "category", "previewBody", "body", "pinned", "createdAt", "updatedAt"]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "User-controlled fact or instruction injected into agent context.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fact": { "type": "string" },
+        "category": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fact", "category", "enabled", "pinned", "createdAt", "updatedAt"]
+    },
+    "ConnectorState": {
+      "title": "ConnectorState",
+      "description": "Connection status and 5-rung permission ladder setting for each integration (secrets stay on device).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string", "enum": ["GOOGLE", "PHONE", "OS_OPT_IN", "WORK", "WEBHOOK"] },
+        "connected": { "type": "boolean" },
+        "autonomyRung": { "type": "string", "enum": ["READ_ONLY", "SUGGEST", "DRAFT_STAGE", "CONFIRM_ALL", "AUTO_LOW_RISK"] },
+        "syncedSummary": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "description", "category", "connected", "autonomyRung", "syncedSummary", "updatedAt"]
+    },
+    "AgentRoutine": {
+      "title": "AgentRoutine",
+      "description": "Reusable on-demand or scheduled automation playbook.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "prompt": { "type": "string" },
+        "scheduleLabel": { "type": "string" },
+        "intervalMinutes": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "autonomyRung": { "type": "string", "enum": ["READ_ONLY", "SUGGEST", "DRAFT_STAGE", "CONFIRM_ALL", "AUTO_LOW_RISK"] },
+        "lastRunSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "prompt", "scheduleLabel", "intervalMinutes", "enabled", "autonomyRung", "createdAt", "updatedAt"]
+    },
+    "ActionLogEntry": {
+      "title": "ActionLogEntry",
+      "description": "Immutable audit trail record of executed or blocked agent actions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "toolName": { "type": "string" },
+        "connector": { "type": "string" },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "status": { "type": "string", "enum": ["RUNNING", "DONE", "BLOCKED", "FAILED", "REVERTED"] },
+        "inputSummary": { "type": "string" },
+        "outputSummary": { "type": "string" },
+        "reversible": { "type": "boolean" },
+        "reverted": { "type": "boolean" },
+        "latencyMs": { "type": "integer" },
+        "executedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "toolName", "connector", "riskLevel", "status", "inputSummary", "outputSummary", "reversible", "reverted", "latencyMs", "executedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profile document." },
+    "/users/{userId}/channels/{channelId}": { "schema": { "$ref": "#/entities/ChannelDoc" }, "description": "User channels." },
+    "/users/{userId}/tasks/{taskId}": { "schema": { "$ref": "#/entities/AgentTask" }, "description": "User agent tasks." },
+    "/users/{userId}/messages/{messageId}": { "schema": { "$ref": "#/entities/AgentMessage" }, "description": "User agent chat messages." },
+    "/users/{userId}/artifacts/{artifactId}": { "schema": { "$ref": "#/entities/ArtifactDoc" }, "description": "User documents and drafts." },
+    "/users/{userId}/memories/{memoryId}": { "schema": { "$ref": "#/entities/MemoryItem" }, "description": "User memory entries." },
+    "/users/{userId}/connectors/{connectorId}": { "schema": { "$ref": "#/entities/ConnectorState" }, "description": "User connector settings." },
+    "/users/{userId}/routines/{routineId}": { "schema": { "$ref": "#/entities/AgentRoutine" }, "description": "User automation routines." },
+    "/users/{userId}/actionLogs/{logId}": { "schema": { "$ref": "#/entities/ActionLogEntry" }, "description": "User audit trail and rollback history." }
+  }
+}

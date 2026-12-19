@@ -1,0 +1,6 @@
+{
+  "name": "Claude Duet",
+  "description": "Interactive mobile companion prototype featuring dark and light themes, animated mascot orb, proactive chat flows, task management, artifact sheets, and draft approvals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
